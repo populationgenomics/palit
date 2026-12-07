@@ -197,6 +197,7 @@ CREATE TABLE variant_frequencies (
     -- Success (variant found in gnomAD), flat per the service's Frequency model:
     --   {ac, an, homozygote_count, heterozygote_count, hemizygote_count,
     --    faf95_popmax, faf95_popmax_population}.
+    --   an is 0 where no genotype at the variant's site is high-confidence.
     -- Pseudo-VCF resolved but not in gnomAD: {variant_not_found: true}.
     -- Pre-gnomAD failure (no lookup happened):  {normalization_error: true}.
     gnomad JSON NOT NULL,

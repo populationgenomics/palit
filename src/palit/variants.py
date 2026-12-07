@@ -41,15 +41,18 @@ class GnomadMiss(StrEnum):
     """Why a variant has no gnomAD figures."""
 
     NOT_FOUND = "not_found"  # normalised, but absent from gnomAD
+    # In gnomAD, but with an allele number of 0: gnomAD counts only high-confidence
+    # genotypes, and the variant's site has none, so there is no frequency.
+    NO_CALLS = "no_calls"
     LOOKUP_FAILED = "lookup_failed"  # not normalised, so never looked up
 
 
 @dataclass(frozen=True)
 class GnomadFrequency:
-    """A variant's gnomAD v4.1 figures."""
+    """A variant's gnomAD v4.1 figures, counted over its high-confidence genotypes."""
 
     ac: int
-    an: int
+    an: int  # above 0; a variant with none is a ``GnomadMiss.NO_CALLS``
     homozygote_count: int
     heterozygote_count: int
     hemizygote_count: int
@@ -90,6 +93,8 @@ def _gnomad(gnomad: dict[str, Any]) -> GnomadFrequency | GnomadMiss:
         return GnomadMiss.LOOKUP_FAILED
     if gnomad.get("variant_not_found"):
         return GnomadMiss.NOT_FOUND
+    if gnomad["an"] == 0:
+        return GnomadMiss.NO_CALLS
     return GnomadFrequency(**gnomad)
 
 

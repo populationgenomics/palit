@@ -546,6 +546,8 @@ def _gnomad_cell(gnomad: GnomadFrequency | GnomadMiss) -> str:
     match gnomad:
         case GnomadMiss.NOT_FOUND:
             return "not in gnomAD"
+        case GnomadMiss.NO_CALLS:
+            return "no high-confidence genotypes (AN 0)"
         case GnomadMiss.LOOKUP_FAILED:
             return "lookup failed"
         case GnomadFrequency():

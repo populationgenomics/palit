@@ -552,6 +552,13 @@ def test_prompt_lists_the_genes_variants_with_their_gnomad_figures(
                     _normalized("NM_2.1:c.10T>C", "NP_2.1:p.Leu4Pro", "c.10T>C"),
                     not_found,
                 ),
+                (
+                    "1-150-G-C",
+                    GENEA,
+                    "10.1/b",
+                    _normalized("NM_2.1:c.60G>C", "NP_2.1:p.Val20=", "c.60G>C"),
+                    _frequency(0, 0, 0, 0, None, None),
+                ),
                 ("c.2990C>T", GENEA, "10.1/b", failed, json.dumps({"normalization_error": True})),
                 # Not this gene's, and not from one of its papers:
                 ("1-300-A-T", GENEB, "10.1/a", failed, not_found),
@@ -582,16 +589,18 @@ def test_prompt_lists_the_genes_variants_with_their_gnomad_figures(
     assert {vid: v.variant_id for vid, v in prompt.variants.items()} == {
         "V1": "1-50-T-C",
         "V2": "1-100-G-A",
-        "V3": "c.2990C>T",
-        "V4": "1-200-C-T",
+        "V3": "1-150-G-C",
+        "V4": "c.2990C>T",
+        "V5": "1-200-C-T",
     }
     assert (
         "ID | HGVS | reported by | gnomAD v4.1\n"
         "V1 | NM_2.1:c.10T>C (p.Leu4Pro) | Jones2023 | not in gnomAD\n"
         "V2 | NM_2.1:c.50G>A (p.Arg17Gln); NM_1.1:c.20G>A (p.Arg7Gln) | Jones2023, Smith2024 | "
         "AF 1.25e-04 (AC/AN 200/1600000); het 198, hom 1, hemi 0; FAF95 popmax 2.30e-05 (nfe)\n"
-        "V3 | c.2990C>T | Jones2023 | lookup failed\n"
-        "V4 | NM_1.1:c.30C>T (p.Arg10Ter) [written p.R10*: 2 possible DNA changes, the one most "
+        "V3 | NM_2.1:c.60G>C (p.Val20=) | Jones2023 | no high-confidence genotypes (AN 0)\n"
+        "V4 | c.2990C>T | Jones2023 | lookup failed\n"
+        "V5 | NM_1.1:c.30C>T (p.Arg10Ter) [written p.R10*: 2 possible DNA changes, the one most "
         "frequent in gnomAD shown] | Smith2024 | AF 1.24e-06 (AC/AN 2/1613934); het 2, hom 0, "
         "hemi 0\n\nEVIDENCE EXTRACTIONS TO AGGREGATE:"
     ) in prompt.text

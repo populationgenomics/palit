@@ -217,13 +217,17 @@ class ReportVariant:
 
     @property
     def frequency(self) -> GnomadFrequency | None:
-        """Its gnomAD figures; None when it is absent from gnomAD or its lookup failed."""
+        """Its gnomAD figures; None when gnomAD has none for it or its lookup failed."""
         gnomad = self.variant.gnomad
         return gnomad if isinstance(gnomad, GnomadFrequency) else None
 
     @property
     def not_in_gnomad(self) -> bool:
         return self.variant.gnomad == GnomadMiss.NOT_FOUND
+
+    @property
+    def no_calls(self) -> bool:
+        return self.variant.gnomad == GnomadMiss.NO_CALLS
 
     @property
     def lookup_failed(self) -> bool:
@@ -760,14 +764,16 @@ def load_report_variants(
 
     *papers* are the papers the gene's aggregation read, so these are the variants
     of its prompt's variant table. Variants with gnomAD figures come first, then
-    those absent from gnomAD, then those whose lookup failed, each by variant_id.
+    those without a high-confidence genotype, then those absent from gnomAD, then
+    those whose lookup failed, each by variant_id.
     """
     papers_by_doi = {paper.doi: paper for paper in papers}
 
-    def sort_key(variant: GeneVariant) -> tuple[bool, bool, str]:
+    def sort_key(variant: GeneVariant) -> tuple[bool, bool, bool, str]:
         return (
             variant.gnomad == GnomadMiss.LOOKUP_FAILED,
             variant.gnomad == GnomadMiss.NOT_FOUND,
+            variant.gnomad == GnomadMiss.NO_CALLS,
             variant.variant_id,
         )
 

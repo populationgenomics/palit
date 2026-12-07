@@ -245,6 +245,7 @@ def _variant(variant_id: str, het: int, hom: int) -> tuple[str, str, str]:
 COMMON_HET = "1-100-A-G"
 COMMON_HOM = "1-200-C-T"
 UNLISTED = "1-300-G-A"
+NO_CALLS = "1-400-T-C"  # in gnomAD without a high-confidence genotype; added by one test
 GENEA_VARIANTS = [
     _variant(COMMON_HET, 40, 2),
     _variant(COMMON_HOM, 5, 20),
@@ -1815,7 +1816,8 @@ def test_variants_without_gnomad_figures_render_on_one_line(
     db_path: Path, hgnc_resolver: HgncResolver
 ) -> None:
     """A variant whose lookup failed keeps its citations but has no gnomAD link: its key
-    is the paper's text, which gnomAD cannot open."""
+    is the paper's text, which gnomAD cannot open. A variant gnomAD lists without a
+    high-confidence genotype keeps both."""
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             "INSERT INTO citation_locations (paper_doi, quote, bboxes_json) "
@@ -1843,12 +1845,36 @@ def test_variants_without_gnomad_figures_render_on_one_line(
                 json.dumps({"normalization_error": True}),
             ),
         )
+        conn.execute(
+            """
+            INSERT INTO variant_frequencies (variant_id, hgnc_id, paper_doi, quote,
+                                             normalization, gnomad)
+            VALUES (?, 1, '10.1/a', 'q', ?, ?)
+            """,
+            (
+                NO_CALLS,
+                _normalization(NO_CALLS, f"c.{NO_CALLS}", f"p.{NO_CALLS}"),
+                json.dumps(
+                    {
+                        "ac": 0,
+                        "an": 0,
+                        "homozygote_count": 0,
+                        "heterozygote_count": 0,
+                        "hemizygote_count": 0,
+                        "faf95_popmax": None,
+                        "faf95_popmax_population": None,
+                    }
+                ),
+            ),
+        )
     known = _article(_render(db_path, _load(db_path, hgnc_resolver)), "known-gene-1")
     start = known.index('<details class="unassociated-variants">')
     rows = re.findall(r"<tr>.*?</tr>", known[start : known.index("</details>", start)], re.DOTALL)
-    assert [row.count("<td>") for row in rows if "<td>" in row] == [8, 8]
-    not_found, failed = [row for row in rows if "<td>" in row]
-    assert "\n" not in not_found and "\n" not in failed
+    assert [row.count("<td>") for row in rows if "<td>" in row] == [8, 8, 8]
+    no_calls, not_found, failed = [row for row in rows if "<td>" in row]
+    assert "\n" not in no_calls and "\n" not in not_found and "\n" not in failed
+    assert no_calls.startswith(f"<tr><td>c.{NO_CALLS}</td><td>p.{NO_CALLS}</td>")
+    assert "<em>AN 0</em></span></td><td>—</td><td>—</td><td>—</td><td>—</td>" in no_calls
     assert f"<td>c.{UNLISTED}</td><td>p.{UNLISTED}</td><td><em>not found</em></td>" in not_found
     assert not_found.count("<td>—</td>") == 4
     assert failed.startswith("<tr><td><em>E99fs</em></td><td>—</td>")
@@ -1862,6 +1888,7 @@ def test_variants_without_gnomad_figures_render_on_one_line(
         'target="_blank">gnomAD</a>'
     )
     assert not_found.endswith(f"<td>{gnomad} | {cite}</td></tr>")
+    assert no_calls.endswith(f"<td>{gnomad.replace(UNLISTED, NO_CALLS)} | {cite}</td></tr>")
     assert failed.endswith(f"<td>{cite}</td></tr>")
     assert "gnomad.broadinstitute.org" not in failed
 

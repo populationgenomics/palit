@@ -624,7 +624,7 @@
             {#- HGVS p. -#}
             <td>{% for _, hgvs_p in variant.hgvs_forms %}{{ hgvs_p }}{% if not loop.last %}<br>{% endif %}{% else %}—{% endfor %}</td>
             {#- AC -#}
-            <td>{% if variant.not_in_gnomad %}<em>not found</em>{% elif variant.lookup_failed %}<span class="hover-value lookup-error" data-title="The variant text could not be normalised, so it was not looked up">error</span>{% else %}<span class="hover-value" data-title="AN = {{ f.an }}">{{ f.ac }}</span>{% endif %}</td>
+            <td>{% if variant.not_in_gnomad %}<em>not found</em>{% elif variant.no_calls %}<span class="hover-value" data-title="In gnomAD, but the allele number is zero after filtering out low-confidence genotypes (GQ &lt; 20; DP &lt; 10; and AB &lt; 0.2 for het calls)"><em>AN 0</em></span>{% elif variant.lookup_failed %}<span class="hover-value lookup-error" data-title="The variant text could not be normalised, so it was not looked up">error</span>{% else %}<span class="hover-value" data-title="AN = {{ f.an }}">{{ f.ac }}</span>{% endif %}</td>
             {#- het, hom, hemi, FAF -#}
             {% if f %}
             {{- gnomad_count_cell(f.heterozygote_count, 'het', flag) }}

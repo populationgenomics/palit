@@ -310,21 +310,36 @@ def concatenate_pdfs(pdf_paths: list[Path], output_path: Path) -> None:
         writer.write(output_file)
 
 
-def _filter_supplements_by_page_count(
+def _mergeable_supplements(
     supplement_pdfs: list[Path],
     *,
     max_pages_per_supplement: int = 20,
     max_total_supplement_pages: int = 50,
 ) -> list[Path]:
-    """Filter supplement PDFs by page count to avoid timeouts on huge table dumps."""
+    """The supplement PDFs that go into the article's PDF, in the given order.
+
+    A supplement is left out when it exceeds the page budgets, which keep huge
+    table dumps out, or when pypdf cannot read or merge it. Supplements are
+    arbitrary publisher files: pypdf fails on them with its own errors (a stream
+    above its size limit) and with built-in ones raised from malformed objects
+    (a KeyError for an annotation without a subtype), so any exception leaves the
+    supplement out and the article keeps its main PDF. A supplement left out as
+    unmergeable uses none of the page budget.
+
+    Each supplement is merged into a writer of its own first, because a failed
+    append leaves the pages it had already copied in the writer.
+    """
     accepted: list[Path] = []
     total_pages = 0
 
     for pdf_path in supplement_pdfs:
         try:
-            pages = len(PdfReader(pdf_path).pages)
-        except Exception as e:
-            logger.warning("Cannot read page count for %s, skipping: %s", pdf_path.name, e)
+            reader = PdfReader(pdf_path)
+            pages = len(reader.pages)
+        except Exception:
+            logger.warning(
+                "Skipping supplement %s: pypdf cannot read it", pdf_path.name, exc_info=True
+            )
             continue
 
         if pages > max_pages_per_supplement:
@@ -343,6 +358,14 @@ def _filter_supplements_by_page_count(
                 pages,
                 total_pages,
                 max_total_supplement_pages,
+            )
+            continue
+
+        try:
+            PdfWriter().append(reader)
+        except Exception:
+            logger.warning(
+                "Skipping supplement %s: pypdf cannot merge it", pdf_path.name, exc_info=True
             )
             continue
 
@@ -567,12 +590,11 @@ def download_pmc_paper(
                 path.write_bytes(_download_s3_object(s3, key))
                 supplement_paths.append(path)
 
-            supplement_paths = _filter_supplements_by_page_count(supplement_paths)
-            all_pdfs = [main_path, *supplement_paths]
+            merged_supplements = _mergeable_supplements(supplement_paths)
 
             pdf_path = doi_to_path(doi, target_dir, ".pdf")
             pdf_path.parent.mkdir(parents=True, exist_ok=True)
-            concatenate_pdfs(all_pdfs, pdf_path)
+            concatenate_pdfs([main_path, *merged_supplements], pdf_path)
 
         # Update status to downloaded
         with sqlite3.connect(db_path) as conn:
@@ -581,11 +603,11 @@ def download_pmc_paper(
                 (doi,),
             )
 
-        n_supps = len(supplement_paths)
         return DownloadResult(
             doi,
             "downloaded",
-            f"Downloaded ({pmcid}.{version}) - {len(all_pdfs)} PDFs ({n_supps} supplements)",
+            f"Downloaded ({pmcid}.{version}) - main PDF with {len(merged_supplements)} of "
+            f"{len(supplement_paths)} PDF supplements",
         )
 
     except Exception as e:
